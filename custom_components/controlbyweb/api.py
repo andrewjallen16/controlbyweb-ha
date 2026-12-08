@@ -97,12 +97,22 @@ class CBWClient:
         return await self._get_json("/state.json")
 
     async def get_diagnostics(self) -> dict[str, str]:
-        """diagnostics.xml: modelNumber, firmwareRevision, serialNumber, vin, deviceUptime...
-        (needs no password). Newer firmware only; raises CBWError if the module lacks it."""
-        text = await self._get("/diagnostics.xml")
-        if "<datavalues" not in text:  # e.g. an HTML page served for an unknown file
-            return {}
-        return {k: v.strip() for k, v in _XML_TAG_RE.findall(text) if k != "datavalues"}
+        """diagnostics.xml (or diagnostics.json): modelNumber, firmwareRevision, serialNumber, vin...
+        Needs no password. Raises CBWError if the module offers neither."""
+        try:
+            text = await self._get("/diagnostics.xml")
+            if "<datavalues" in text:  # (an HTML page served for an unknown file has none)
+                return {k: v.strip() for k, v in _XML_TAG_RE.findall(text) if k != "datavalues"}
+        except CBWResponseError:
+            pass  # no usable XML: newer firmware documents diagnostics.json instead
+        text = await self._get("/diagnostics.json")
+        try:
+            data = json.loads(text)
+        except ValueError as err:
+            raise CBWResponseError(f"diagnostics.json is not valid JSON: {err}") from err
+        if not isinstance(data, dict):
+            raise CBWResponseError("Unexpected diagnostics.json format")
+        return {k: str(v).strip() for k, v in data.items()}
 
     async def get_custom_state(self) -> dict[str, Any]:
         """Same I/O as state.json, keyed by the camelCase names set on the device."""

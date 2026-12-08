@@ -9,6 +9,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfElectricPotential,
     UnitOfFrequency,
@@ -26,12 +27,16 @@ from .const import (
     MAX_TIMER,
     CONF_ONEWIRE_UNIT,
     CONF_WRITABLE_REGISTERS,
+    KEY_CELLULAR_SIGNAL,
     PREFIX_ANALOG_INPUT,
+    PREFIX_BATTERY,
     PREFIX_COUNT,
     PREFIX_FREQUENCY,
     PREFIX_ON_TIME,
     PREFIX_ONE_WIRE,
     PREFIX_REGISTER,
+    PREFIX_RTD,
+    PREFIX_THERMOCOUPLE,
     PREFIX_TIMER,
     PREFIX_TOTAL_ON_TIME,
     POE_VIN_THRESHOLD,
@@ -85,6 +90,18 @@ def _build(entry: CBWConfigEntry, coordinator) -> list[SensorEntity]:
     for key, n in indexed_keys(data, PREFIX_ANALOG_INPUT):
         if wanted(key):
             entities.append(CBWSensor(coordinator, key, n, "analog_input"))
+    # Expansion / cellular I/O (key names from the manual's generic-name table; only present when
+    # the module has them). Units such as F, C, K or V come from the module and set the device class.
+    for prefix, translation_key in (
+        (PREFIX_THERMOCOUPLE, "thermocouple"),
+        (PREFIX_RTD, "rtd"),
+        (PREFIX_BATTERY, "battery"),
+    ):
+        for key, n in indexed_keys(data, prefix):
+            if wanted(key):
+                entities.append(CBWSensor(coordinator, key, n, translation_key))
+    if is_configured(data.get(KEY_CELLULAR_SIGNAL)):
+        entities.append(CBWCellularSignalSensor(coordinator, KEY_CELLULAR_SIGNAL))
 
     freq_keys = [(k, n) for k, n in frequency_input_keys(data) if wanted(k)]
     for key, n in freq_keys:
@@ -348,3 +365,14 @@ class CBWPowerSourceSensor(CBWEntity, SensorEntity):
         if raw.upper() == "POE":
             return "poe"
         return power_source(to_float(raw), poe_model)
+
+
+class CBWCellularSignalSensor(CBWSensor):
+    """Signal strength of a cellular model ("-81 dBm")."""
+
+    _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+    _attr_native_unit_of_measurement = SIGNAL_STRENGTH_DECIBELS_MILLIWATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator, key: str) -> None:
+        super().__init__(coordinator, key, None, "cellular_signal")

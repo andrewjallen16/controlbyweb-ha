@@ -82,7 +82,7 @@ If every row pairs the right I/O, turn the option on. Names are read when the in
     data:
       duration: 2.5
 
-**`controlbyweb.start_timer`** - start a module timer on a Timer sensor, counting down from a number of seconds (0 stops it; the module's timers are 24-bit, so up to 16,777,215).
+**`controlbyweb.start_timer`** - start a module timer on a Timer sensor, counting down from a number of seconds (0 stops it; 0 to 86,400, the range the module documents).
 
     action: controlbyweb.start_timer
     target:

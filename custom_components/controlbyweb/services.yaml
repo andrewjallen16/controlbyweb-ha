@@ -28,7 +28,7 @@ start_timer:
       selector:
         number:
           min: 0
-          max: 16777215
+          max: 86400
           step: 1
           unit_of_measurement: s
           mode: box

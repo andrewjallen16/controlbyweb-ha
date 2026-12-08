@@ -4,6 +4,17 @@ Versions follow `custom_components/controlbyweb/manifest.json`. Download files a
 `ha-controlbyweb-v<version>.zip` (everything) and `ha-controlbyweb-v<version>-patch.zip`
 (only the files changed since the previous patch, so your README and manifest are not overwritten).
 
+## 0.9.3
+Based on the firmware 3.13.7.9 to 3.14.5.1 release notes and the v3.14 manual.
+- Fix: firmware 3.14.5.1 lists Script Controls ("script.a" ...) in customState.json, which would have
+  silently switched device names off; they are now ignored when matching names.
+- Firmware version also comes from `fwRev` in state.json (firmware 3.14.1.5 and newer) when diagnostics.xml has none.
+- diagnostics.json is used when a module has no diagnostics.xml (the v3.14 manual documents only the JSON file).
+- Timers are limited to the documented 0 to 86,400 seconds (was 16,777,215).
+- New sensors when the module has them: thermocouple, RTD, battery, and a diagnostic cellular signal sensor.
+- Kelvin ("K") is recognised as a temperature unit; `pulseTimeN`, `fwRev` and `cellularSignal` no longer
+  appear in the unrecognised-keys log.
+
 ## 0.9.2
 - Each timer now has a "Timer N set" number box: type the seconds to start the timer (it shows the time
   left while it runs; 0 stops it). The `controlbyweb.start_timer` service and the cancel button remain.

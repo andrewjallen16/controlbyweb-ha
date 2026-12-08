@@ -11,6 +11,8 @@ from custom_components.controlbyweb.const import (
     normalize_unit,
     parse_value,
     UNIT_DEVICE_CLASS,
+    MAX_TIMER,
+    firmware_from_state,
     is_poe_model,
     power_source,
     model_from_number,
@@ -177,3 +179,27 @@ def test_power_source():
     # DC-only models are never "PoE" unless Vin reads 0
     assert power_source(9.5, False) == "dc_input" and power_source(25.1, False) == "dc_input"
     assert power_source(None, True) is None
+
+
+def test_script_controls_do_not_break_name_matching():
+    # firmware 3.14.5.1 lists Script Controls in customState.json but not in state.json
+    state = {"relay1": "0", "digitalInput1": "1", "vin": "24"}
+    custom = {"pump": "0", "doorOpen": "1", "vin": "24", "script.a": "0", "script.m0": "5", "script.ma": "0"}
+    assert build_name_map(state, custom) == {"relay1": "Pump", "digitalInput1": "Door Open"}
+
+
+def test_firmware_from_state():
+    assert firmware_from_state({"fwRev": "3.14.4.0"}) == "3.14.4.0"
+    assert firmware_from_state({"fwrev": "3.14.1.5"}) == "3.14.1.5"
+    assert firmware_from_state({"fwRev": "x.x"}) is None and firmware_from_state({}) is None
+
+
+def test_new_key_names_are_known():
+    keys = {"fwRev": "3.14.4.0", "cellularSignal": "-81 dBm", "pulseTime1": "1.0", "thermocouple1": "72 F",
+            "rtd1": "70 F", "battery1": "3.7 V", "timer1": "0"}
+    assert unhandled_keys(keys) == []
+
+
+def test_kelvin_and_timer_range():
+    assert normalize_unit("K") == "K" and UNIT_DEVICE_CLASS["K"] == "temperature"
+    assert MAX_TIMER == 86_400  # the documented Start Timer range

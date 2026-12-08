@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.controlbyweb.const import DOMAIN
 from custom_components.controlbyweb.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import CUSTOM_URL, DIAG_URL, HOST, STATE, STATE_URL, UID, mock_diagnostics
+from .conftest import CUSTOM_URL, DIAG_JSON_URL, DIAG_URL, HOST, STATE, STATE_URL, UID, mock_diagnostics
 
 
 def _eid(hass, domain, key):
@@ -148,7 +148,8 @@ async def test_device_card_shows_model_and_firmware(hass, device, entry):
 
 async def test_setup_works_without_diagnostics_xml(hass, aioclient_mock, entry):
     aioclient_mock.get(STATE_URL, json=dict(STATE))
-    aioclient_mock.get(DIAG_URL, status=404)  # older firmware
+    aioclient_mock.get(DIAG_URL, status=404)  # older firmware: neither file exists
+    aioclient_mock.get(DIAG_JSON_URL, status=404)
     await _setup(hass, entry)
     dev = _device(hass, entry)
     assert dev.sw_version is None
@@ -226,3 +227,34 @@ async def test_timer_number_box_starts_the_timer(hass, aioclient_mock, entry):
         "number", "set_value", {"entity_id": box, "value": 0}, blocking=True
     )
     assert any("timer1=0" in str(call[1]) for call in aioclient_mock.mock_calls)
+
+
+async def test_diagnostics_json_is_used_when_there_is_no_xml(hass, aioclient_mock, entry):
+    aioclient_mock.get(STATE_URL, json=dict(STATE))
+    aioclient_mock.get(DIAG_URL, status=404)
+    aioclient_mock.get(
+        DIAG_JSON_URL,
+        json={"modelNumber": "X-404-I", "firmwareRevision": "3.14.5.1", "deviceName": "Solar"},
+    )
+    await _setup(hass, entry)
+    dev = _device(hass, entry)
+    assert dev.model == "X-404-I"
+    assert dev.sw_version == "3.14.5.1"
+
+
+async def test_firmware_from_state_json_when_diagnostics_has_none(hass, aioclient_mock, entry):
+    aioclient_mock.get(STATE_URL, json={**STATE, "fwRev": "3.14.4.0"})  # firmware 3.14.1.5 and newer
+    aioclient_mock.get(DIAG_URL, status=404)
+    aioclient_mock.get(DIAG_JSON_URL, status=404)
+    await _setup(hass, entry)
+    assert _device(hass, entry).sw_version == "3.14.4.0"
+
+
+async def test_cellular_signal_sensor(hass, aioclient_mock, entry):
+    aioclient_mock.get(STATE_URL, json={**STATE, "cellularSignal": "-81 dBm"})
+    mock_diagnostics(aioclient_mock)
+    await _setup(hass, entry)
+    entity_id = _eid(hass, "sensor", "cellularSignal")
+    assert entity_id
+    assert hass.states.get(entity_id).state == "-81.0" or float(hass.states.get(entity_id).state) == -81
+    assert hass.states.get(entity_id).attributes["device_class"] == "signal_strength"

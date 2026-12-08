@@ -12,7 +12,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_MODEL, CONF_SSL, DOMAIN, MAC_RE, is_configured
+from .const import CONF_MODEL, CONF_SSL, DOMAIN, MAC_RE, firmware_from_state, is_configured
 from .coordinator import CBWCoordinator
 
 
@@ -54,7 +54,7 @@ class CBWEntity(CoordinatorEntity[CBWCoordinator]):
             name=f"ControlByWeb {chosen} ({entry.data[CONF_HOST]})",
             manufacturer="ControlByWeb (Xytronix)",
             model=diag.get("modelNumber") or chosen,  # e.g. "X-404-I" when the module reports it
-            sw_version=diag.get("firmwareRevision"),
+            sw_version=diag.get("firmwareRevision") or firmware_from_state(coordinator.data),
             configuration_url=f"{scheme}://{entry.data[CONF_HOST]}:{entry.data[CONF_PORT]}/setup.html",
         )
 

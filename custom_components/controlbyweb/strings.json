@@ -144,6 +144,18 @@
           "poe": "PoE",
           "dc_input": "DC input"
         }
+      },
+      "thermocouple": {
+        "name": "Thermocouple {number}"
+      },
+      "rtd": {
+        "name": "RTD {number}"
+      },
+      "battery": {
+        "name": "Battery {number}"
+      },
+      "cellular_signal": {
+        "name": "Cellular signal"
       }
     },
     "number": {
@@ -171,11 +183,11 @@
     },
     "start_timer": {
       "name": "Start timer",
-      "description": "Starts a module timer counting down from the given number of seconds. A duration of 0 stops it. Use it on a Timer sensor.",
+      "description": "Starts a module timer counting down from the given number of seconds (0 to 86,400, the range the module documents). A duration of 0 stops it. Use it on a Timer sensor.",
       "fields": {
         "duration": {
           "name": "Duration",
-          "description": "Seconds to count down from (0 stops the timer)."
+          "description": "Seconds to count down from (0 to 86,400; 0 stops the timer)."
         }
       }
     }

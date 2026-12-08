@@ -27,7 +27,7 @@ UNIT_NONE = "none"
 SERVICE_PULSE = "pulse"
 ATTR_DURATION = "duration"
 SERVICE_START_TIMER = "start_timer"
-MAX_TIMER = 16_777_215  # timers are 24-bit, 1 second resolution (400 series manual)
+MAX_TIMER = 86_400  # the documented Start Timer range is 0 to 86,400 seconds (v3.14 manual)
 MIN_PULSE = 0.1  # seconds, per the manual
 MAX_PULSE = 86400
 
@@ -72,7 +72,12 @@ PREFIX_ON_TIME = "onTime"
 PREFIX_TOTAL_ON_TIME = "totalOnTime"
 PREFIX_COUNT = "count"
 PREFIX_FREQUENCY = "frequency"
-PREFIX_TIMER = "timer"  # name unconfirmed: the manuals list timers but not their state.json tag
+PREFIX_TIMER = "timer"  # confirmed: the v3.14 manual lists timer1 among the state.json tags
+PREFIX_THERMOCOUPLE = "thermocouple"  # expansion I/O; names from the manual's generic-name table
+PREFIX_RTD = "rtd"
+PREFIX_BATTERY = "battery"  # backup cell voltage on cellular models
+PREFIX_PULSE_TIME = "pulseTime"  # the pulse time configured for relay / digital I/O N
+KEY_CELLULAR_SIGNAL = "cellularSignal"  # e.g. "-81 dBm" on cellular models
 KEY_FREQUENCY_INPUT = "frequencyInput"  # X-420 dedicated input; real units report "frequencyInput1"
 KEY_VIN = "vin"  # some units report "vin", others "vin1"
 KEY_SERIAL = "serialNumber"
@@ -81,7 +86,7 @@ KEY_SERIAL = "serialNumber"
 NON_IO_KEYS = frozenset(
     {
         "lat", "long", "utcTime", "timezoneOffset", KEY_SERIAL,
-        "minRecRefresh", "deviceUptime", "downloadSettings",
+        "minRecRefresh", "deviceUptime", "downloadSettings", "fwRev", "fwrev", KEY_CELLULAR_SIGNAL,
     }
 )
 
@@ -89,6 +94,7 @@ _HANDLED_KEYS = (
     PREFIX_RELAY, PREFIX_DIGITAL_INPUT, PREFIX_DIGITAL_IO, PREFIX_ONE_WIRE, PREFIX_ANALOG_INPUT,
     PREFIX_ANALOG_OUTPUT, PREFIX_REGISTER, PREFIX_ON_TIME, PREFIX_TOTAL_ON_TIME, PREFIX_COUNT,
     PREFIX_FREQUENCY, PREFIX_TIMER, KEY_FREQUENCY_INPUT, KEY_VIN,
+    PREFIX_THERMOCOUPLE, PREFIX_RTD, PREFIX_BATTERY, PREFIX_PULSE_TIME,
 )
 
 _MODEL_RE = re.compile(r"^\s*(X-\d{3}[A-Z]?)", re.IGNORECASE)
@@ -106,7 +112,7 @@ _UNIT_ALIASES = {
     "mph": "mph", "km/h": "km/h", "kph": "km/h", "kmh": "km/h", "m/s": "m/s", "mps": "m/s",
     "kn": "kn", "kt": "kn", "kts": "kn", "knot": "kn", "knots": "kn",
     "v": "V", "mv": "mV", "a": "A", "ma": "mA", "w": "W", "kw": "kW", "va": "VA", "var": "var",
-    "hz": "Hz", "kwh": "kWh", "wh": "Wh", "deg": "\u00b0", "degrees": "\u00b0", "\u00b0": "\u00b0",
+    "k": "K", "hz": "Hz", "kwh": "kWh", "wh": "Wh", "deg": "\u00b0", "degrees": "\u00b0", "\u00b0": "\u00b0",
 }
 # Normalised unit -> Home Assistant device class value (used for registers / analog inputs,
 # e.g. the readings of a Modbus power meter behind an X-404)
@@ -116,6 +122,7 @@ UNIT_DEVICE_CLASS = {
     "W": "power", "kW": "power",
     "VA": "apparent_power", "var": "reactive_power",
     "Hz": "frequency",
+    "K": "temperature",
     "kWh": "energy", "Wh": "energy",
     "\u00b0C": "temperature", "\u00b0F": "temperature",
 }
@@ -219,7 +226,9 @@ def build_name_map(state: dict[str, Any], custom: dict[str, Any]) -> dict[str, s
     their values agree. Wrong labels on a relay are worse than generic ones.
     """
     state_keys = [k for k in state if k not in NON_IO_KEYS]
-    custom_keys = [k for k in custom if k not in NON_IO_KEYS]
+    # Firmware 3.14.5.1 also lists each Script Control in customState.json ("script.a", "script.m0"...);
+    # they are not I/O in state.json, so they must not count when lining the two files up.
+    custom_keys = [k for k in custom if k not in NON_IO_KEYS and not k.startswith("script.")]
     if not state_keys or len(state_keys) != len(custom_keys):
         return {}
     pairs = list(zip(state_keys, custom_keys))
@@ -326,3 +335,11 @@ def power_source(vin: float | None, poe_model: bool) -> str | None:
     if poe_model and vin <= POE_PRIORITY_VOLTAGE:
         return "poe"
     return "dc_input"
+
+
+def firmware_from_state(data: dict[str, Any]) -> str | None:
+    """Firmware revision from state.json (key "fwRev", firmware 3.14.1.5 and newer)."""
+    for key in ("fwRev", "fwrev"):
+        if is_configured(data.get(key)):
+            return str(data[key]).strip()
+    return None

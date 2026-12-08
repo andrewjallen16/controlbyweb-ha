@@ -16,6 +16,7 @@ UID = "00:0C:C8:07:EC:AC"
 STATE_URL = re.compile(rf"http://{re.escape(HOST)}(:80)?/state\.json.*")
 CUSTOM_URL = re.compile(rf"http://{re.escape(HOST)}(:80)?/customState\.json.*")
 DIAG_URL = re.compile(rf"http://{re.escape(HOST)}(:80)?/diagnostics\.xml.*")
+DIAG_JSON_URL = re.compile(rf"http://{re.escape(HOST)}(:80)?/diagnostics\.json.*")
 
 
 def diag_xml(model: str = "X-404-I", vin: str = "25.1 V") -> str:
